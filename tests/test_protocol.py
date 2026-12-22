@@ -55,5 +55,25 @@ class ClientTests(unittest.IsolatedAsyncioTestCase):
         writer.write.assert_not_called()
         writer.close.assert_called_once()
 
+class HeartbeatTests(unittest.IsolatedAsyncioTestCase):
+    async def test_response_is_collected_until_eof(self):
+        reader = Mock()
+        reader.read = AsyncMock(side_effect=[b"HTTP/1.1 ", b"200 OK", b""])
+        writer = Mock()
+        writer.drain = AsyncMock()
+        writer.wait_closed = AsyncMock()
+        with patch.object(asyncio, "open_connection", AsyncMock(return_value=(reader, writer))):
+            response = await protocol.RemoteClient("192.0.2.1",10025).heartbeat()
+        self.assertEqual(response, b"HTTP/1.1 200 OK")
+        body = writer.write.call_args.args[0].split(b"\r\n\r\n",1)[1]
+        node=ET.fromstring(body).find("avr/common/control")
+        self.assertEqual(node.findtext("name"),"heart-alive")
+        self.assertEqual(node.findtext("zone"),"")
+        writer.close.assert_called_once()
+
+    async def test_invalid_zone_rejected(self):
+        with self.assertRaises(ValueError):
+            await protocol.RemoteClient("192.0.2.1",10025).heartbeat("invalid")
+
 if __name__ == "__main__":
     unittest.main()

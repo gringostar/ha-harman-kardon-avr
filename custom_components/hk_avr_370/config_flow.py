@@ -53,8 +53,9 @@ class HKAVRConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry):
         return HKOptionsFlow()
 
-from .const import CONF_HOMEKIT_REMOTE, CONF_OSD_MODE, REMOTE_DEFAULTS
+from .const import CONF_HOMEKIT_REMOTE, CONF_OSD_MODE, CONF_BACK_EXITS_OSD, CONF_CYCLE_SOURCES, CONF_UPNP_URL, REMOTE_DEFAULTS
 from .protocol import EXPERIMENTAL_COMMANDS
+from .api_explorer import validate_url
 
 # Dropdown values are stable protocol names, not claims of support.
 KEY_ACTIONS = [
@@ -65,13 +66,31 @@ KEY_ACTIONS = [
 
 class HKOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
-        if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+        errors = {}
         options = self.config_entry.options
+        if user_input is not None:
+            names = list(dict.fromkeys(x.strip() for x in self.config_entry.data[CONF_SOURCES].split(",") if x.strip()))
+            selected = list(dict.fromkeys(x.strip() for x in user_input.get(CONF_CYCLE_SOURCES, "").split(",") if x.strip()))
+            if any(name not in names for name in selected):
+                errors[CONF_CYCLE_SOURCES] = "invalid_cycle_sources"
+            url = user_input.get(CONF_UPNP_URL, "").strip()
+            if url:
+                try:
+                    validate_url(url, self.config_entry.data[CONF_HOST])
+                except ValueError:
+                    errors[CONF_UPNP_URL] = "invalid_upnp_url"
+            if not errors:
+                user_input[CONF_CYCLE_SOURCES] = ", ".join(selected)
+                user_input[CONF_UPNP_URL] = url
+                return self.async_create_entry(title="", data=user_input)
+            options = {**options, **user_input}
         fields = {
             vol.Required(CONF_HOMEKIT_REMOTE, default=options.get(CONF_HOMEKIT_REMOTE, False)): bool,
             vol.Required(CONF_OSD_MODE, default=options.get(CONF_OSD_MODE, True)): bool,
+            vol.Required(CONF_BACK_EXITS_OSD, default=options.get(CONF_BACK_EXITS_OSD, True)): bool,
+            vol.Optional(CONF_CYCLE_SOURCES, default=options.get(CONF_CYCLE_SOURCES, "")): str,
+            vol.Optional(CONF_UPNP_URL, default=options.get(CONF_UPNP_URL, "")): str,
         }
         for key, default in REMOTE_DEFAULTS.items():
             fields[vol.Required(key, default=options.get(key, default))] = vol.In(KEY_ACTIONS)
-        return self.async_show_form(step_id="init", data_schema=vol.Schema(fields))
+        return self.async_show_form(step_id="init", data_schema=vol.Schema(fields), errors=errors)

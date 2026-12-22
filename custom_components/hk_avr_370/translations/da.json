@@ -80,6 +80,9 @@
       },
       "info": {
         "name": "OSD-menu til/fra"
+      },
+      "api_explorer_run": {
+        "name": "Kør API Explorer"
       }
     },
     "select": {
@@ -91,6 +94,9 @@
       },
       "remote_mode": {
         "name": "OSD-tilstand (manuel synkronisering)"
+      },
+      "api_explorer_mode": {
+        "name": "API Explorer: undersøgelse"
       }
     }
   },
@@ -107,9 +113,16 @@
           "info_action": "INFO (kun hvis automatisk OSD-navigation er slået fra)",
           "ok_action": "OK",
           "play_pause_action": "Play/Pause",
-          "osd_mode": "Automatisk OSD-navigation med INFO"
+          "osd_mode": "Automatisk OSD-navigation med INFO",
+          "back_exits_osd": "Tilbage afslutter OSD-tilstand",
+          "cycle_sources": "Kilder til Op/Ned (kommasepareret; tom = alle)",
+          "upnp_description_url": "UPnP-beskrivelses-URL (valgfri)"
         }
       }
+    },
+    "error": {
+      "invalid_cycle_sources": "Brug kun eksisterende kildenavne fra indgangsvælgeren.",
+      "invalid_upnp_url": "Angiv en HTTP-URL til receiverens egen IP-adresse."
     }
   }
 }

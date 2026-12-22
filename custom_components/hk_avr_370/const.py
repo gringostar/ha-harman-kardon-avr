@@ -8,6 +8,9 @@ DEFAULT_SOURCES = "Cable Sat, Disc, DVR, Radio, TV, USB, Game, Media Server, Hom
 # user automations. All mappings are live options; no re-pair for these.
 CONF_HOMEKIT_REMOTE = "homekit_remote"
 CONF_OSD_MODE = "osd_mode"
+CONF_BACK_EXITS_OSD = "back_exits_osd"
+CONF_CYCLE_SOURCES = "cycle_sources"
+CONF_UPNP_URL = "upnp_description_url"
 OSD_KEYS = {
     "arrow_up": "up", "arrow_down": "down",
     "arrow_left": "left", "arrow_right": "right",

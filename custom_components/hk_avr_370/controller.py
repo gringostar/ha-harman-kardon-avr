@@ -1,5 +1,6 @@
 """Shared state describes commands sent, never live receiver feedback."""
 import asyncio
+from collections import deque
 import logging
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.exceptions import HomeAssistantError
@@ -7,8 +8,10 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from .const import (DOMAIN, CONF_SOURCES, CONF_HOMEKIT_REMOTE, CONF_OSD_MODE,
+                    CONF_BACK_EXITS_OSD, CONF_CYCLE_SOURCES,
                     OSD_KEYS, REMOTE_DEFAULTS, REMOTE_KEY_OPTIONS)
 from .protocol import RemoteClient, COMMANDS, EXPERIMENTAL_COMMANDS, TEST_COMMANDS
+from .explorer_state import ExplorerState
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -23,6 +26,8 @@ class Controller:
         self.previous_source = None
         self.muted = None
         self.osd_active = False
+        self.command_history = deque(maxlen=12)
+        self.explorer = ExplorerState(self)
         self._store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
         self.test_command = "mute-on"
         self.last_test = None
@@ -33,6 +38,15 @@ class Controller:
             identifiers={(DOMAIN, entry.entry_id)},
             manufacturer="Harman Kardon", model="AVR 370", name=entry.title,
         )
+
+    @property
+    def cycle_sources(self):
+        configured = self.entry.options.get(CONF_CYCLE_SOURCES, "")
+        if isinstance(configured, str):
+            selected = list(dict.fromkeys(x.strip() for x in configured.split(",") if x.strip() in self.sources))
+            if selected:
+                return selected
+        return self.sources
 
     async def async_restore(self):
         """Restore the last sent source, never send a command on startup."""
@@ -94,6 +108,8 @@ class Controller:
                 await self._save_sources()
         elif command == "info":
             self.osd_active = not self.osd_active
+        elif command == "back" and self.entry.options.get(CONF_BACK_EXITS_OSD, True):
+            self.osd_active = False
         elif command == "mute-on":
             self.muted = True
         elif command == "mute-off":
@@ -101,6 +117,11 @@ class Controller:
         elif command == "mute-toggle":
             # Never assume a starting mute state.
             self.muted = not self.muted if self.muted is not None else None
+        self.command_history.append({
+            "command": command, "parameter": parameter,
+            "source": self.source, "mode": "osd" if self.osd_active else "normal",
+        })
+        _LOGGER.debug("AVR sent %s %s; source=%s, OSD=%s", command, parameter, self.source, self.osd_active)
         self.changed()
         return response
 
@@ -109,13 +130,14 @@ class Controller:
             await self._cycle_source(direction)
 
     async def _cycle_source(self, direction):
-        if not self.sources:
+        sources = self.cycle_sources
+        if not sources:
             return
-        if self.source in self.sources:
-            index = (self.sources.index(self.source) + direction) % len(self.sources)
+        if self.source in sources:
+            index = (sources.index(self.source) + direction) % len(sources)
         else:
-            index = 0 if direction > 0 else len(self.sources) - 1
-        await self._send("source-selection", self.sources[index])
+            index = 0 if direction > 0 else len(sources) - 1
+        await self._send("source-selection", sources[index])
 
     async def last_input(self):
         async with self._lock:

@@ -80,6 +80,9 @@
       },
       "info": {
         "name": "Toggle OSD menu"
+      },
+      "api_explorer_run": {
+        "name": "Run API Explorer"
       }
     },
     "select": {
@@ -91,6 +94,9 @@
       },
       "remote_mode": {
         "name": "OSD mode (manual sync)"
+      },
+      "api_explorer_mode": {
+        "name": "API Explorer: investigation"
       }
     }
   },
@@ -107,9 +113,16 @@
           "info_action": "Info (only when automatic OSD navigation is disabled)",
           "ok_action": "OK",
           "play_pause_action": "Play/Pause",
-          "osd_mode": "Automatic OSD navigation with INFO"
+          "osd_mode": "Automatic OSD navigation with INFO",
+          "back_exits_osd": "Back exits OSD mode",
+          "cycle_sources": "Sources for Up/Down (comma separated; empty = all)",
+          "upnp_description_url": "UPnP description URL (optional)"
         }
       }
+    },
+    "error": {
+      "invalid_cycle_sources": "Use only existing source names from the input selector.",
+      "invalid_upnp_url": "Enter an HTTP URL pointing to the receiver IP."
     }
   }
 }

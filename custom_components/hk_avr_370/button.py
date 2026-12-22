@@ -26,7 +26,7 @@ BUTTONS = (
 
 async def async_setup_entry(hass, entry, async_add_entities):
     controller = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([HKButton(controller, *definition) for definition in BUTTONS] + [HKTestButton(controller)])
+    async_add_entities([HKButton(controller, *definition) for definition in BUTTONS] + [HKTestButton(controller), HKExplorerButton(controller)])
 
 class HKButton(ControllerEntity, ButtonEntity):
     def __init__(self, controller, command, icon, enabled):
@@ -52,3 +52,14 @@ class HKTestButton(ControllerEntity, ButtonEntity):
 
     async def async_press(self):
         await self.controller.run_test()
+
+class HKExplorerButton(ControllerEntity, ButtonEntity):
+    _attr_translation_key = "api_explorer_run"
+    _attr_icon = "mdi:magnify-scan"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, controller):
+        super().__init__(controller, "api_explorer_run")
+
+    async def async_press(self):
+        await self.controller.explorer.run()

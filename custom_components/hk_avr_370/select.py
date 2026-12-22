@@ -2,10 +2,11 @@
 from homeassistant.components.select import SelectEntity
 from .const import DOMAIN
 from .entity import ControllerEntity
+from .api_explorer import EXPLORER_MODES
 
 async def async_setup_entry(hass, entry, async_add_entities):
     controller = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([HKSource(controller), HKTestSelector(controller), HKOSDMode(controller)])
+    async_add_entities([HKSource(controller), HKTestSelector(controller), HKOSDMode(controller), HKExplorerSelector(controller)])
 
 class HKSource(ControllerEntity, SelectEntity):
     _attr_translation_key = "source"
@@ -67,5 +68,37 @@ class HKOSDMode(ControllerEntity, SelectEntity):
     def current_option(self):
         return "osd" if self.controller.osd_active else "normal"
 
+    @property
+    def extra_state_attributes(self):
+        return {
+            "last_sent_commands": list(self.controller.command_history),
+            "source_cycle": self.controller.cycle_sources,
+            "last_sent_source": self.controller.source,
+            "previous_source": self.controller.previous_source,
+        }
+
     async def async_select_option(self, option):
-        await self.controller.sync_osd_mode(option == "osd")
+        if option in self._attr_options:
+            await self.controller.sync_osd_mode(option == "osd")
+
+class HKExplorerSelector(ControllerEntity, SelectEntity):
+    _attr_translation_key = "api_explorer_mode"
+    _attr_icon = "mdi:magnify-scan"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_options = EXPLORER_MODES
+
+    def __init__(self, controller):
+        super().__init__(controller, "api_explorer_mode")
+
+    @property
+    def current_option(self):
+        return self.controller.explorer.mode
+
+    @property
+    def extra_state_attributes(self):
+        return self.controller.explorer.summary()
+
+    async def async_select_option(self, option):
+        if option in EXPLORER_MODES:
+            self.controller.explorer.mode = option
+            self.controller.changed()
