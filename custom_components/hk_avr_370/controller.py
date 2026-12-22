@@ -1,0 +1,126 @@
+"""Shared state describes commands sent, never live receiver feedback."""
+import asyncio
+import logging
+from homeassistant.const import CONF_HOST, CONF_PORT
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from .const import DOMAIN, CONF_SOURCES, CONF_HOMEKIT_REMOTE, REMOTE_DEFAULTS, REMOTE_KEY_OPTIONS
+from .protocol import RemoteClient, COMMANDS, EXPERIMENTAL_COMMANDS, TEST_COMMANDS
+
+_LOGGER = logging.getLogger(__name__)
+
+class Controller:
+    def __init__(self, hass, entry):
+        self.hass = hass
+        self.entry = entry
+        self.client = RemoteClient(entry.data[CONF_HOST], entry.data[CONF_PORT])
+        self.sources = list(dict.fromkeys(s.strip() for s in entry.data[CONF_SOURCES].split(",") if s.strip()))
+        self.power = None
+        self.source = None
+        self.previous_source = None
+        self.muted = None
+        self.test_command = "mute-on"
+        self.last_test = None
+        self.last_response = None
+        self._lock = asyncio.Lock()
+        self.signal = f"{DOMAIN}_{entry.entry_id}_update"
+        self.device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry.entry_id)},
+            manufacturer="Harman Kardon", model="AVR 370", name=entry.title,
+        )
+
+    def changed(self):
+        async_dispatcher_send(self.hass, self.signal)
+
+    async def send(self, command, parameter=""):
+        async with self._lock:
+            await self._send(command, parameter)
+
+    async def _send(self, command, parameter="", *, capture_response=False):
+        if command not in COMMANDS | EXPERIMENTAL_COMMANDS:
+            raise HomeAssistantError("Unsupported command")
+        if command == "source-selection" and parameter not in self.sources:
+            raise HomeAssistantError("Unknown source. Use a configured input name.")
+        try:
+            response = await self.client.send(command, parameter, capture_response=capture_response)
+        except (OSError, TimeoutError) as err:
+            raise HomeAssistantError(
+                f"AVR 370 at {self.client.host}:{self.client.port} did not accept the connection. "
+                "Check network and power; the receiver may be in deep standby."
+            ) from err
+        if command == "power-on":
+            self.power = True
+        elif command == "power-off":
+            self.power = False
+            self.muted = None
+        elif command == "source-selection":
+            if parameter != self.source:
+                self.previous_source = self.source
+                self.source = parameter
+        elif command == "mute-on":
+            self.muted = True
+        elif command == "mute-off":
+            self.muted = False
+        elif command == "mute-toggle":
+            # Never assume a starting mute state.
+            self.muted = not self.muted if self.muted is not None else None
+        self.changed()
+        return response
+
+    async def cycle_source(self, direction):
+        async with self._lock:
+            if not self.sources:
+                return
+            if self.source in self.sources:
+                index = (self.sources.index(self.source) + direction) % len(self.sources)
+            else:
+                index = 0 if direction > 0 else len(self.sources) - 1
+            await self._send("source-selection", self.sources[index])
+
+    async def last_input(self):
+        async with self._lock:
+            if self.previous_source in self.sources:
+                await self._send("source-selection", self.previous_source)
+
+    async def handle_remote_key(self, key):
+        """Pass only explicitly mapped keys for the paired media-player entity."""
+        if not self.entry.options.get(CONF_HOMEKIT_REMOTE, False):
+            return
+        if key == "arrow_up":
+            action = "next_input"
+        elif key == "arrow_down":
+            action = "previous_in_list"
+        elif key in REMOTE_KEY_OPTIONS:
+            option = REMOTE_KEY_OPTIONS[key]
+            action = self.entry.options.get(option, REMOTE_DEFAULTS[option])
+        else:
+            return
+        if action == "none":
+            return
+        if action == "next_input":
+            await self.cycle_source(1)
+        elif action == "previous_in_list":
+            await self.cycle_source(-1)
+        elif action == "previous_input":
+            await self.last_input()
+        else:
+            await self.send(action)
+
+    async def run_test(self):
+        command = self.test_command
+        if command not in TEST_COMMANDS:
+            raise HomeAssistantError("Choose a listed test command first.")
+        async with self._lock:
+            self.last_test = command
+            self.last_response = "Sending..."
+            self.changed()
+            try:
+                reply = await self._send(command, capture_response=True)
+            except HomeAssistantError:
+                self.last_response = "Connection failed"
+                self.changed()
+                raise
+            self.last_response = reply.decode("utf-8", errors="replace") if reply else "No response (command not confirmed)"
+            self.changed()
+            _LOGGER.info("API test %s: %s", command, self.last_response)

@@ -1,0 +1,14 @@
+{
+  "domain": "hk_avr_370",
+  "name": "Harman Kardon AVR 370 (Local Remote)",
+  "version": "0.2.0",
+  "config_flow": true,
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "codeowners": [
+    "@Gringostar"
+  ],
+  "requirements": [],
+  "documentation": "https://github.com/Gringostar/ha-harman-kardon-avr",
+  "issue_tracker": "https://github.com/Gringostar/ha-harman-kardon-avr/issues"
+}

@@ -1,0 +1,108 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect your AVR 370",
+        "description": "Turn on the receiver first. Enter its local IP address. Source names must match the receiver.",
+        "data": {
+          "host": "IP address",
+          "name": "Name",
+          "port": "TCP port",
+          "sources": "Sources (comma separated)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect. Check the IP, port and receiver power.",
+      "invalid_ip": "Enter a valid IP address.",
+      "invalid_sources": "Enter at least one source.",
+      "invalid_name": "Enter a name."
+    },
+    "abort": {
+      "already_configured": "This address and port are already configured."
+    }
+  },
+  "entity": {
+    "button": {
+      "power_on": {
+        "name": "Power on"
+      },
+      "power_off": {
+        "name": "Power off"
+      },
+      "volume_up": {
+        "name": "Volume up"
+      },
+      "volume_down": {
+        "name": "Volume down"
+      },
+      "mute_toggle": {
+        "name": "Toggle mute"
+      },
+      "up": {
+        "name": "Up"
+      },
+      "down": {
+        "name": "Down"
+      },
+      "left": {
+        "name": "Left"
+      },
+      "right": {
+        "name": "Right"
+      },
+      "ok": {
+        "name": "OK"
+      },
+      "back": {
+        "name": "Back"
+      },
+      "home": {
+        "name": "Home"
+      },
+      "options": {
+        "name": "Options"
+      },
+      "play": {
+        "name": "Play"
+      },
+      "pause": {
+        "name": "Pause"
+      },
+      "next": {
+        "name": "Next"
+      },
+      "previous": {
+        "name": "Previous"
+      },
+      "api_test_send": {
+        "name": "Send API test command"
+      }
+    },
+    "select": {
+      "source": {
+        "name": "Input (last sent)"
+      },
+      "api_test_command": {
+        "name": "API test command"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HomeKit remote",
+        "description": "Disable previous HomeKit key automations before enabling. Up/down cycle sources. Only choose experimental surround commands after testing. Apple controls icons and layout.",
+        "data": {
+          "homekit_remote": "Enable built-in HomeKit remote",
+          "left_action": "Left",
+          "right_action": "Right",
+          "back_action": "Back",
+          "info_action": "Info",
+          "ok_action": "OK",
+          "play_pause_action": "Play/Pause"
+        }
+      }
+    }
+  }
+}

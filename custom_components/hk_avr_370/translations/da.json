@@ -1,0 +1,108 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Tilslut din AVR 370",
+        "description": "Tænd forstærkeren inden du fortsætter. Angiv dens lokale IP-adresse. Kilderne skal svare til navnene på forstærkeren.",
+        "data": {
+          "host": "IP-adresse",
+          "name": "Navn",
+          "port": "TCP-port",
+          "sources": "Indgange (kommasepareret)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Kan ikke forbinde. Kontrollér IP, port og at AVR er tændt.",
+      "invalid_ip": "Indtast en gyldig IP-adresse.",
+      "invalid_sources": "Angiv mindst én indgang.",
+      "invalid_name": "Angiv et navn."
+    },
+    "abort": {
+      "already_configured": "Denne adresse og port er allerede konfigureret."
+    }
+  },
+  "entity": {
+    "button": {
+      "power_on": {
+        "name": "Tænd"
+      },
+      "power_off": {
+        "name": "Sluk"
+      },
+      "volume_up": {
+        "name": "Lydstyrke op"
+      },
+      "volume_down": {
+        "name": "Lydstyrke ned"
+      },
+      "mute_toggle": {
+        "name": "Mute til/fra"
+      },
+      "up": {
+        "name": "Op"
+      },
+      "down": {
+        "name": "Ned"
+      },
+      "left": {
+        "name": "Venstre"
+      },
+      "right": {
+        "name": "Højre"
+      },
+      "ok": {
+        "name": "OK"
+      },
+      "back": {
+        "name": "Tilbage"
+      },
+      "home": {
+        "name": "Hjem"
+      },
+      "options": {
+        "name": "Indstillinger"
+      },
+      "play": {
+        "name": "Afspil"
+      },
+      "pause": {
+        "name": "Pause"
+      },
+      "next": {
+        "name": "Næste"
+      },
+      "previous": {
+        "name": "Forrige"
+      },
+      "api_test_send": {
+        "name": "Send API-testkommando"
+      }
+    },
+    "select": {
+      "source": {
+        "name": "Indgang (senest sendt)"
+      },
+      "api_test_command": {
+        "name": "API-testkommando"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HomeKit-fjernbetjening",
+        "description": "Deaktivér tidligere HomeKit-knapautomatiseringer inden aktivering. Op/ned skifter indgang. Vælg kun surroundkommandoer efter test; de er eksperimentelle. Apple bestemmer ikon og knaplayout.",
+        "data": {
+          "homekit_remote": "Aktivér indbygget HomeKit-fjernbetjening",
+          "left_action": "Venstre",
+          "right_action": "Højre",
+          "back_action": "Tilbage",
+          "info_action": "INFO",
+          "ok_action": "OK",
+          "play_pause_action": "Play/Pause"
+        }
+      }
+    }
+  }
+}
