@@ -53,7 +53,7 @@ class HKAVRConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry):
         return HKOptionsFlow()
 
-from .const import CONF_HOMEKIT_REMOTE, REMOTE_DEFAULTS
+from .const import CONF_HOMEKIT_REMOTE, CONF_OSD_MODE, REMOTE_DEFAULTS
 from .protocol import EXPERIMENTAL_COMMANDS
 
 # Dropdown values are stable protocol names, not claims of support.
@@ -70,6 +70,7 @@ class HKOptionsFlow(config_entries.OptionsFlow):
         options = self.config_entry.options
         fields = {
             vol.Required(CONF_HOMEKIT_REMOTE, default=options.get(CONF_HOMEKIT_REMOTE, False)): bool,
+            vol.Required(CONF_OSD_MODE, default=options.get(CONF_OSD_MODE, True)): bool,
         }
         for key, default in REMOTE_DEFAULTS.items():
             fields[vol.Required(key, default=options.get(key, default))] = vol.In(KEY_ACTIONS)

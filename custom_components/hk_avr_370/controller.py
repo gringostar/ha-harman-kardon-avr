@@ -5,7 +5,9 @@ from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from .const import DOMAIN, CONF_SOURCES, CONF_HOMEKIT_REMOTE, REMOTE_DEFAULTS, REMOTE_KEY_OPTIONS
+from homeassistant.helpers.storage import Store
+from .const import (DOMAIN, CONF_SOURCES, CONF_HOMEKIT_REMOTE, CONF_OSD_MODE,
+                    OSD_KEYS, REMOTE_DEFAULTS, REMOTE_KEY_OPTIONS)
 from .protocol import RemoteClient, COMMANDS, EXPERIMENTAL_COMMANDS, TEST_COMMANDS
 
 _LOGGER = logging.getLogger(__name__)
@@ -20,6 +22,8 @@ class Controller:
         self.source = None
         self.previous_source = None
         self.muted = None
+        self.osd_active = False
+        self._store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
         self.test_command = "mute-on"
         self.last_test = None
         self.last_response = None
@@ -29,6 +33,34 @@ class Controller:
             identifiers={(DOMAIN, entry.entry_id)},
             manufacturer="Harman Kardon", model="AVR 370", name=entry.title,
         )
+
+    async def async_restore(self):
+        """Restore the last sent source, never send a command on startup."""
+        try:
+            data = await self._store.async_load()
+        except (OSError, HomeAssistantError):
+            _LOGGER.warning("Unable to load previous source state", exc_info=True)
+            return
+        if isinstance(data, dict):
+            if data.get("source") in self.sources:
+                self.source = data["source"]
+                if data.get("previous_source") in self.sources and data["previous_source"] != self.source:
+                    self.previous_source = data["previous_source"]
+
+    async def _save_sources(self):
+        try:
+            await self._store.async_save({
+                "source": self.source,
+                "previous_source": self.previous_source,
+            })
+        except (OSError, HomeAssistantError):
+            _LOGGER.warning("Unable to save last sent source", exc_info=True)
+
+    async def sync_osd_mode(self, active):
+        """Correct the locally assumed mode without sending receiver commands."""
+        async with self._lock:
+            self.osd_active = active
+            self.changed()
 
     def changed(self):
         async_dispatcher_send(self.hass, self.signal)
@@ -54,10 +86,14 @@ class Controller:
         elif command == "power-off":
             self.power = False
             self.muted = None
+            self.osd_active = False
         elif command == "source-selection":
             if parameter != self.source:
                 self.previous_source = self.source
                 self.source = parameter
+                await self._save_sources()
+        elif command == "info":
+            self.osd_active = not self.osd_active
         elif command == "mute-on":
             self.muted = True
         elif command == "mute-off":
@@ -70,42 +106,56 @@ class Controller:
 
     async def cycle_source(self, direction):
         async with self._lock:
-            if not self.sources:
-                return
-            if self.source in self.sources:
-                index = (self.sources.index(self.source) + direction) % len(self.sources)
-            else:
-                index = 0 if direction > 0 else len(self.sources) - 1
-            await self._send("source-selection", self.sources[index])
+            await self._cycle_source(direction)
+
+    async def _cycle_source(self, direction):
+        if not self.sources:
+            return
+        if self.source in self.sources:
+            index = (self.sources.index(self.source) + direction) % len(self.sources)
+        else:
+            index = 0 if direction > 0 else len(self.sources) - 1
+        await self._send("source-selection", self.sources[index])
 
     async def last_input(self):
         async with self._lock:
-            if self.previous_source in self.sources:
-                await self._send("source-selection", self.previous_source)
+            await self._last_input()
+
+    async def _last_input(self):
+        if self.previous_source in self.sources:
+            await self._send("source-selection", self.previous_source)
 
     async def handle_remote_key(self, key):
-        """Pass only explicitly mapped keys for the paired media-player entity."""
-        if not self.entry.options.get(CONF_HOMEKIT_REMOTE, False):
-            return
-        if key == "arrow_up":
-            action = "next_input"
-        elif key == "arrow_down":
-            action = "previous_in_list"
-        elif key in REMOTE_KEY_OPTIONS:
-            option = REMOTE_KEY_OPTIONS[key]
-            action = self.entry.options.get(option, REMOTE_DEFAULTS[option])
-        else:
-            return
-        if action == "none":
-            return
-        if action == "next_input":
-            await self.cycle_source(1)
-        elif action == "previous_in_list":
-            await self.cycle_source(-1)
-        elif action == "previous_input":
-            await self.last_input()
-        else:
-            await self.send(action)
+        """Serialize mode selection and commands to handle rapid key presses."""
+        async with self._lock:
+            if not self.entry.options.get(CONF_HOMEKIT_REMOTE, False):
+                return
+            if self.entry.options.get(CONF_OSD_MODE, True):
+                if key == "information":
+                    await self._send("info")
+                    return
+                if self.osd_active and key in OSD_KEYS:
+                    await self._send(OSD_KEYS[key])
+                    return
+            if key == "arrow_up":
+                action = "next_input"
+            elif key == "arrow_down":
+                action = "previous_in_list"
+            elif key in REMOTE_KEY_OPTIONS:
+                option = REMOTE_KEY_OPTIONS[key]
+                action = self.entry.options.get(option, REMOTE_DEFAULTS[option])
+            else:
+                return
+            if action == "none":
+                return
+            if action == "next_input":
+                await self._cycle_source(1)
+            elif action == "previous_in_list":
+                await self._cycle_source(-1)
+            elif action == "previous_input":
+                await self._last_input()
+            else:
+                await self._send(action)
 
     async def run_test(self):
         command = self.test_command

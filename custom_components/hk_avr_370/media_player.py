@@ -57,7 +57,11 @@ class HKMediaPlayer(ControllerEntity, MediaPlayerEntity):
 
     @property
     def extra_state_attributes(self):
-        return {"feedback": "Last sent command only; not confirmed by receiver"}
+        return {
+            "feedback": "Last sent command only; not confirmed by receiver",
+            "remote_mode": "osd" if self.controller.osd_active else "normal",
+            "previous_source": self.controller.previous_source,
+        }
 
     async def async_turn_on(self):
         await self.controller.send("power-on")

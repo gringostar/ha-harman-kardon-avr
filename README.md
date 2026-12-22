@@ -2,7 +2,7 @@
 
 Unofficial custom integration for local network control of the Harman Kardon AVR 370. No YAML or additional hardware is required. Other models are not yet verified.
 
-**Version 0.2.0 – beta.** Target Home Assistant 2025.1 or newer. The basic AVR 370 commands were tested by an owner with version 0.1.0; the new features require physical testing.
+**Version 0.2.1 – beta.** Target Home Assistant 2025.1 or newer. Basic control, HomeKit mute and INFO toggling the HDMI OSD have been reported working on an AVR 370. The new combined OSD behavior and source persistence require physical testing.
 
 ## Features
 - Receiver media player: power, relative volume, source selection, mute request.
@@ -10,7 +10,7 @@ Unofficial custom integration for local network control of the Harman Kardon AVR
 - Optional built-in Apple HomeKit remote event handling.
 - API command diagnostics for testing additional commands.
 
-## Installation via HACS (once published)
+## Installation via HACS
 1. Back up Home Assistant.
 2. Open HACS, choose the three-dot menu, then Custom repositories.
 3. Add `https://github.com/Gringostar/ha-harman-kardon-avr` with category Integration.
@@ -24,26 +24,43 @@ Manual installation: copy the `custom_components/hk_avr_370` directory to the HA
 Expose the receiver media player as a HomeKit accessory, not all the individual buttons.
 Disable previous HomeKit key automations BEFORE enabling the built-in remote handling in the integration's configuration options; otherwise commands can be sent twice.
 
-| Remote key | Default action after enabling |
-| --- | --- |
-| Up / Down | Next / previous configured source |
-| Left / Right | Disabled; configure after testing surround commands |
-| Back | Previous source sent in this session |
-| Info | Options menu |
-| OK | OK |
-| Play/Pause | Toggle mute |
+Enable both built-in HomeKit remote and automatic OSD navigation with INFO (the latter defaults to enabled in 0.2.1).
 
-Apple controls the layout and icons. Native mute requests use separate mute-on/off commands, which still need verification on a physical AVR 370. Play/Pause uses the previously working mute-toggle command. HomeKit may require reloading or resetting the individual accessory after a feature change; avoid resetting the entire bridge.
+| Remote key | Normal mode | OSD mode |
+| --- | --- | --- |
+| Up / Down | Next / previous configured source | Up / down |
+| Left / Right | Existing configurable actions (disabled by default) | Left / right |
+| Back | Previous source by default | Back in OSD |
+| OK | Configurable (OK by default) | OK |
+| Info | Open the OSD and enter OSD mode | Close the OSD and return to normal |
+| Play/Pause | Configurable (toggle mute by default) | Same configurable action |
+| Mute, volume, power | Native media-player actions | Same native actions |
+
+INFO always sends the receiver's `info` command with automatic OSD navigation enabled, ignoring the legacy INFO mapping. Disable automatic OSD navigation to use the old customizable INFO action. The receiver has no confirmed OSD-state readback. The mode starts as normal on restart and after sending power-off. If the screen menu is opened or closed externally, or Back closes the menu, correct the local mode using the diagnostic **OSD mode (manual sync)** selector (`normal` or `osd`). This selector sends no command. A separate **Toggle OSD menu** button sends INFO and updates the assumed mode, as does the INFO API test. Apple controls the layout and icons.
+
+Source selection and the previous source are stored locally after successful TCP sends. On first installation of 0.2.1, select the current source once using the input selector; the integration cannot know the current source from version 0.2.0. No command is sent during startup. UP followed by DOWN returns to the previous selection when the starting source was known. If an external source change occurs, select the actual input in HA again.
+
+Native mute requests use separate mute-on/off commands. HomeKit may require reloading or resetting the individual accessory after a feature change; avoid resetting the entire bridge. No HomeKit re-pair is normally required for the 0.2.1 update.
 
 ## API diagnostics
 Choose a command in the diagnostic API test command selector and press Send API test command. Observe the receiver and inspect the last response attribute. A lack of response does not prove that the receiver ignored the command. Surround candidates are experimental, and none are mapped by default. Do not expose the diagnostic entities in HomeKit.
 
 ## Limitations
-- Source, power, and mute state reflect sent commands only, not receiver feedback. They reset at HA restart. External remote changes are not tracked.
+- Source, power, mute and OSD state reflect sent commands only, not receiver feedback. Source history persists; power, mute and OSD mode reset at HA restart. External remote changes are not tracked.
 - No absolute-volume slider: current volume is not known.
 - Deep standby may disable network control.
 - No factory-reset commands are provided.
 - No automatic retries of commands.
+
+## Release notes
+
+### 0.2.1
+- Automatic HomeKit OSD mode via confirmed INFO toggle.
+- All four arrows, OK and Back control the OSD in menu mode.
+- Normal-mode source cycling and configurable actions retained.
+- Persist last and previous source without sending anything on startup.
+- Manual OSD mode synchronization and dedicated INFO button.
+- Existing domain and entity identifiers retained.
 
 ## Development
 Original Python implementation based on community protocol documentation:

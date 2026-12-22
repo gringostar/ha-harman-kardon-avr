@@ -1,10 +1,11 @@
 """Simulated controller tests without a live Home Assistant instance."""
+import asyncio
 import importlib
 import pathlib
 import sys
 import types
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, call, patch
 
 def module(name, **attrs):
     result = types.ModuleType(name)
@@ -14,6 +15,11 @@ def module(name, **attrs):
 class HAError(Exception):
     pass
 
+class FakeStore:
+    def __init__(self, *args):
+        self.async_load = AsyncMock(return_value=None)
+        self.async_save = AsyncMock()
+
 package = module("hk_test", __path__=[str(pathlib.Path(__file__).resolve().parents[1] / "custom_components/hk_avr_370")])
 stubs = {
     "hk_test": package,
@@ -21,6 +27,7 @@ stubs = {
     "homeassistant.const": module("homeassistant.const", CONF_HOST="host", CONF_PORT="port"),
     "homeassistant.exceptions": module("homeassistant.exceptions", HomeAssistantError=HAError),
     "homeassistant.helpers": module("homeassistant.helpers"),
+    "homeassistant.helpers.storage": module("homeassistant.helpers.storage", Store=FakeStore),
     "homeassistant.helpers.device_registry": module("homeassistant.helpers.device_registry", DeviceInfo=dict),
     "homeassistant.helpers.dispatcher": module("homeassistant.helpers.dispatcher", async_dispatcher_send=lambda *a: None),
 }
@@ -72,3 +79,67 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(self.c.muted)
         with self.assertRaises(HAError):
             await self.c.send("factory-reset")
+
+    async def test_osd_mode_all_navigation_and_back(self):
+        self.c.entry.options.update(homekit_remote=True, left_action="sound-mode-down", right_action="sound-mode-up", info_action="options")
+        await self.c.send("source-selection", "TV")
+        self.c.client.send.reset_mock()
+        await self.c.handle_remote_key("information")
+        self.assertTrue(self.c.osd_active)
+        for key in ("arrow_up", "arrow_down", "arrow_left", "arrow_right", "select", "back"):
+            await self.c.handle_remote_key(key)
+        self.assertEqual(self.c.source, "TV")
+        self.assertTrue(self.c.osd_active)
+        await self.c.handle_remote_key("information")
+        self.assertFalse(self.c.osd_active)
+        await self.c.handle_remote_key("arrow_up")
+        await self.c.handle_remote_key("arrow_down")
+        self.assertEqual(self.c.source, "TV")
+        expected = [call(c, "", capture_response=False) for c in ("info", "up", "down", "left", "right", "ok", "back", "info")]
+        expected += [call("source-selection", "Radio", capture_response=False), call("source-selection", "TV", capture_response=False)]
+        self.assertEqual(self.c.client.send.await_args_list, expected)
+
+    async def test_concurrent_info_and_arrow(self):
+        self.c.entry.options["homekit_remote"] = True
+        await asyncio.gather(self.c.handle_remote_key("information"), self.c.handle_remote_key("arrow_up"))
+        self.assertEqual(self.c.client.send.await_args_list, [call("info", "", capture_response=False), call("up", "", capture_response=False)])
+
+    async def test_osd_failure_sync_and_power_off(self):
+        self.c.entry.options["homekit_remote"] = True
+        self.c.client.send.side_effect = OSError()
+        with self.assertRaises(HAError):
+            await self.c.handle_remote_key("information")
+        self.assertFalse(self.c.osd_active)
+        self.c.client.send.reset_mock(side_effect=True)
+        await self.c.sync_osd_mode(True)
+        self.c.client.send.assert_not_awaited()
+        self.assertTrue(self.c.osd_active)
+        await self.c.send("power-off")
+        self.assertFalse(self.c.osd_active)
+
+    async def test_legacy_mapping_allowed(self):
+        self.c.entry.options.update(homekit_remote=True, osd_mode=False, info_action="options")
+        await self.c.handle_remote_key("information")
+        self.c.client.send.assert_awaited_once_with("options", "", capture_response=False)
+        self.assertFalse(self.c.osd_active)
+
+    async def test_source_persistence_and_restore(self):
+        await self.c.send("source-selection", "TV")
+        await self.c.send("source-selection", "Radio")
+        self.c._store.async_save.assert_awaited_with({"source": "Radio", "previous_source": "TV"})
+        new = Controller(None, self.c.entry)
+        new.client.send = AsyncMock()
+        new._store.async_load.return_value = {"source":"Radio", "previous_source":"TV"}
+        await new.async_restore()
+        self.assertEqual((new.source, new.previous_source), ("Radio", "TV"))
+        self.assertFalse(new.osd_active)
+        new.client.send.assert_not_awaited()
+        await new.last_input()
+        self.assertEqual((new.source, new.previous_source), ("TV", "Radio"))
+
+    async def test_restore_invalid_sources(self):
+        self.c._store.async_load.return_value = {"source":"Not configured","previous_source":"Radio"}
+        await self.c.async_restore()
+        self.assertIsNone(self.c.source)
+        self.assertIsNone(self.c.previous_source)
+        self.c.client.send.assert_not_awaited()

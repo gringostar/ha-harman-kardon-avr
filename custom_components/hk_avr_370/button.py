@@ -17,6 +17,7 @@ BUTTONS = (
     ("back", "mdi:arrow-left", True),
     ("home", "mdi:home", True),
     ("options", "mdi:cog", True),
+    ("info", "mdi:information-outline", True),
     ("play", "mdi:play", False),
     ("pause", "mdi:pause", False),
     ("next", "mdi:skip-next", False),

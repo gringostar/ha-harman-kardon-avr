@@ -77,6 +77,9 @@
       },
       "api_test_send": {
         "name": "Send API test command"
+      },
+      "info": {
+        "name": "Toggle OSD menu"
       }
     },
     "select": {
@@ -85,6 +88,9 @@
       },
       "api_test_command": {
         "name": "API test command"
+      },
+      "remote_mode": {
+        "name": "OSD mode (manual sync)"
       }
     }
   },
@@ -92,15 +98,16 @@
     "step": {
       "init": {
         "title": "HomeKit remote",
-        "description": "Disable previous HomeKit key automations before enabling. Up/down cycle sources. Only choose experimental surround commands after testing. Apple controls icons and layout.",
+        "description": "Disable previous HomeKit key automations. With automatic OSD navigation enabled, INFO switches between source control and OSD navigation. In OSD, all arrows, OK and Back control the menu. The mode is assumed. Only choose experimental surround commands after testing.",
         "data": {
           "homekit_remote": "Enable built-in HomeKit remote",
           "left_action": "Left",
           "right_action": "Right",
           "back_action": "Back",
-          "info_action": "Info",
+          "info_action": "Info (only when automatic OSD navigation is disabled)",
           "ok_action": "OK",
-          "play_pause_action": "Play/Pause"
+          "play_pause_action": "Play/Pause",
+          "osd_mode": "Automatic OSD navigation with INFO"
         }
       }
     }

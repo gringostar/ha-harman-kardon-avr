@@ -77,6 +77,9 @@
       },
       "api_test_send": {
         "name": "Send API-testkommando"
+      },
+      "info": {
+        "name": "OSD-menu til/fra"
       }
     },
     "select": {
@@ -85,6 +88,9 @@
       },
       "api_test_command": {
         "name": "API-testkommando"
+      },
+      "remote_mode": {
+        "name": "OSD-tilstand (manuel synkronisering)"
       }
     }
   },
@@ -92,15 +98,16 @@
     "step": {
       "init": {
         "title": "HomeKit-fjernbetjening",
-        "description": "Deaktivér tidligere HomeKit-knapautomatiseringer inden aktivering. Op/ned skifter indgang. Vælg kun surroundkommandoer efter test; de er eksperimentelle. Apple bestemmer ikon og knaplayout.",
+        "description": "Deaktivér tidligere HomeKit-automatiseringer. INFO skifter mellem normal kildestyring og OSD-navigation, når automatisk OSD-navigation er aktiveret. I OSD bruges alle pile, OK og Tilbage til menuen. Tilstanden er antaget. Vælg kun surroundkommandoer efter test.",
         "data": {
           "homekit_remote": "Aktivér indbygget HomeKit-fjernbetjening",
           "left_action": "Venstre",
           "right_action": "Højre",
           "back_action": "Tilbage",
-          "info_action": "INFO",
+          "info_action": "INFO (kun hvis automatisk OSD-navigation er slået fra)",
           "ok_action": "OK",
-          "play_pause_action": "Play/Pause"
+          "play_pause_action": "Play/Pause",
+          "osd_mode": "Automatisk OSD-navigation med INFO"
         }
       }
     }

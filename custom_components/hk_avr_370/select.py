@@ -5,7 +5,7 @@ from .entity import ControllerEntity
 
 async def async_setup_entry(hass, entry, async_add_entities):
     controller = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([HKSource(controller), HKTestSelector(controller)])
+    async_add_entities([HKSource(controller), HKTestSelector(controller), HKOSDMode(controller)])
 
 class HKSource(ControllerEntity, SelectEntity):
     _attr_translation_key = "source"
@@ -50,3 +50,22 @@ class HKTestSelector(ControllerEntity, SelectEntity):
     async def async_select_option(self, option):
         self.controller.test_command = option
         self.controller.changed()
+
+
+class HKOSDMode(ControllerEntity, SelectEntity):
+    """Manual correction of the assumed OSD state (no receiver command)."""
+    _attr_translation_key = "remote_mode"
+    _attr_icon = "mdi:remote-tv"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_options = ["normal", "osd"]
+    _attr_assumed_state = True
+
+    def __init__(self, controller):
+        super().__init__(controller, "remote_mode")
+
+    @property
+    def current_option(self):
+        return "osd" if self.controller.osd_active else "normal"
+
+    async def async_select_option(self, option):
+        await self.controller.sync_osd_mode(option == "osd")
